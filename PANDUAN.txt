@@ -1,0 +1,17 @@
+MONITORING OPEN & CLOSE BRANCH V22 - SAFARI IPHONE (PWA)
+
+1. Ekstrak ZIP ini.
+2. Di GitHub, buat repository baru (atau gunakan repository khusus aplikasi ini).
+3. Upload SEMUA file dari ZIP ke root repository: index.html, sw.js, manifest.webmanifest, icon-192.png, icon-512.png.
+4. Settings > Pages > Build and deployment > Deploy from a branch > main / (root) > Save.
+5. Tunggu publikasi lalu buka alamat GitHub Pages repository tersebut di Safari iPhone.
+6. Safari > tombol Bagikan > Add to Home Screen / Tambahkan ke Layar Utama > Add.
+7. Buka ikon aplikasi di layar utama saat online sekali, lalu uji dalam Mode Pesawat.
+
+PENTING:
+- Offline berlaku setelah file aplikasi berhasil disimpan oleh Service Worker.
+- Google Fonts yang diimpor dari internet mungkin diganti font cadangan saat offline.
+- File aktivitas yang diimpor tidak disimpan otomatis; impor ulang setelah halaman dimuat ulang.
+- Ekspor PDF memakai dialog Cetak Safari; gunakan Bagikan/Simpan ke Files bila tersedia.
+- Jangan mengunggah data internal atau rahasia ke repository publik. HTML ini berisi data tertanam, jadi periksa izin publikasi terlebih dahulu.
+- Jangan membuka index.html langsung dari Files untuk mengaktifkan PWA; gunakan URL HTTPS GitHub Pages.
