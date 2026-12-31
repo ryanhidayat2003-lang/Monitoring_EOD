@@ -126,24 +126,23 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
       if(cur)lines.push(cur);
       return lines.length?lines:[''];
     };
-    // Fit each cell on one line by reducing its own font size, never wrapping.
-    // Conservative Helvetica character-width estimate leaves a safe inset.
-    const fitSize=(value,width,base)=>{
-      const available=Math.max(1,width-10);
-      const str=latin(value);
-      const units=[...str].reduce((n,c)=>n+(c===' '?0.30:/[ilI1.,:;|!]/.test(c)?0.28:/[MW@%]/.test(c)?0.88:/[A-Z0-9]/.test(c)?0.69:0.58),0);
-      return Math.min(base,available/Math.max(units,0.1));
-    };
+    // Exact PDF Helvetica glyph widths, rather than approximate character counts.
+    const pdfGlyphWidths=[[0.278,0.278,0.355,0.556,0.556,0.889,0.667,0.191,0.333,0.333,0.389,0.584,0.278,0.333,0.278,0.278,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.278,0.278,0.584,0.584,0.584,0.556,1.015,0.667,0.667,0.722,0.722,0.667,0.611,0.778,0.722,0.278,0.5,0.667,0.556,0.833,0.722,0.778,0.667,0.778,0.722,0.667,0.611,0.722,0.667,0.944,0.667,0.667,0.611,0.278,0.278,0.278,0.469,0.556,0.333,0.556,0.556,0.5,0.556,0.556,0.278,0.556,0.556,0.222,0.222,0.5,0.222,0.833,0.556,0.556,0.556,0.556,0.333,0.5,0.278,0.556,0.5,0.722,0.5,0.5,0.5,0.334,0.26,0.334,0.584],[0.278,0.333,0.474,0.556,0.556,0.889,0.722,0.238,0.333,0.333,0.389,0.584,0.278,0.333,0.278,0.278,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.556,0.333,0.333,0.584,0.584,0.584,0.611,0.975,0.722,0.722,0.722,0.722,0.667,0.611,0.778,0.722,0.278,0.556,0.722,0.611,0.833,0.722,0.778,0.667,0.778,0.722,0.667,0.611,0.722,0.667,0.944,0.667,0.667,0.611,0.333,0.278,0.333,0.584,0.556,0.333,0.556,0.611,0.556,0.611,0.556,0.333,0.611,0.611,0.278,0.278,0.556,0.278,0.889,0.611,0.611,0.611,0.611,0.389,0.556,0.333,0.611,0.556,0.778,0.556,0.556,0.5,0.389,0.28,0.389,0.584]];
+    const measuredUnits=(str,bold)=>[...latin(str)].reduce((total,ch)=>{
+      const code=ch.charCodeAt(0);
+      return total+(code>=32&&code<=126?pdfGlyphWidths[bold?1:0][code-32]:0.6);
+    },0);
     const drawRow=(cells,head=false)=>{
       const rowH=head?24:19;
       if(head)fill(margin,y,W-2*margin,rowH,.91,.96,1);
       let x=margin;
       cells.forEach((value,i)=>{
-        const v=latin(value);
-        const size=fitSize(v,widths[i],head?10:10);
-        // Center header labels within their own column; data stays left-aligned.
-        const estimatedWidth=[...v].reduce((n,c)=>n+(c===' '?0.30:/[ilI1.,:;|!]/.test(c)?0.28:/[MW@%]/.test(c)?0.88:/[A-Z0-9]/.test(c)?0.69:0.58),0)*size;
-        const textX=(head || [0,1,5,6].includes(i))?x+(widths[i]-estimatedWidth)/2:x+5;
+        const v=latin(value), units=measuredUnits(v,head);
+        const usable=Math.max(1,widths[i]-12);
+        const size=Math.min(10,usable/Math.max(units,.01));
+        const actualWidth=units*size;
+        const center=head||[0,1,5,6].includes(i);
+        const textX=center?x+(widths[i]-actualWidth)/2:x+6;
         text(v,textX,y+(rowH+size)*.5-2,size,head);
         line(x,y,x,y+rowH);x+=widths[i];
       });
