@@ -143,11 +143,14 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
         const actualWidth=units*size;
         const center=head||[0,1,5,6].includes(i);
         const textX=center?x+(widths[i]-actualWidth)/2:x+6;
-        // Match the red Open Branch status used in Cetak / PDF.
-        const isOpenStatus=!head && i===7 && /^(open(?:\s+branch)?|belum\s+close)$/i.test(v.trim());
-        if(isOpenStatus)ops.push('0.85 0.15 0.12 rg');
+        // Use the same status colors as the Cetak / PDF display.
+        const isStatus=!head && i===7;
+        const isClosedStatus=isStatus && /^(?:closed?\s*branch|sudah\s*close|closed?|sudah)$/i.test(v.trim());
+        const isOpenStatus=isStatus && /^(?:open\s*branch|belum\s*close|open)$/i.test(v.trim());
+        if(isClosedStatus)ops.push('0.078 0.463 0.310 rg');
+        else if(isOpenStatus)ops.push('0.85 0.15 0.12 rg');
         text(v,textX,y+(rowH+size)*.5-2,size,head);
-        if(isOpenStatus)ops.push('0 0 0 rg');
+        if(isClosedStatus||isOpenStatus)ops.push('0 0 0 rg');
         line(x,y,x,y+rowH);x+=widths[i];
       });
       line(x,y,x,y+rowH);line(margin,y,x,y);line(margin,y+rowH,x,y+rowH);
