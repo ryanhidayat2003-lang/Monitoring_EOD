@@ -141,7 +141,10 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
       cells.forEach((value,i)=>{
         const v=latin(value);
         const size=fitSize(v,widths[i],head?10:10);
-        text(v,x+5,y+(rowH+size)*.5-2,size,head);
+        // Center header labels within their own column; data stays left-aligned.
+        const estimatedWidth=[...v].reduce((n,c)=>n+(c===' '?0.30:/[ilI1.,:;|!]/.test(c)?0.28:/[MW@%]/.test(c)?0.88:/[A-Z0-9]/.test(c)?0.69:0.58),0)*size;
+        const textX=(head || [0,1,5,6].includes(i))?x+(widths[i]-estimatedWidth)/2:x+5;
+        text(v,textX,y+(rowH+size)*.5-2,size,head);
         line(x,y,x,y+rowH);x+=widths[i];
       });
       line(x,y,x,y+rowH);line(margin,y,x,y);line(margin,y+rowH,x,y+rowH);
