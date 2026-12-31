@@ -97,7 +97,91 @@ const normalizeUker=x=>{const v=String(x??'').trim();if(!/^\d+$/.test(v))return 
 function parseCSV(t){let a=[],r=[],c='',q=false;for(let i=0;i<t.length;i++){const x=t[i];if(x==='"'){if(q&&t[i+1]==='"'){c+='"';i++}else q=!q}else if(x===','&&!q){r.push(c);c=''}else if((x==='\n'||x==='\r')&&!q){if(x==='\r'&&t[i+1]==='\n')i++;r.push(c);if(r.some(v=>clean(v)))a.push(r);r=[];c=''}else c+=x}r.push(c);if(r.some(v=>clean(v)))a.push(r);return a}
 function isClosed(r){return /close|closed|sudah/i.test(r.status)||!!clean(r.close)}function loadActivity(text){const a=parseCSV(text);if(a.length<2){alert('CSV aktivitas kosong atau formatnya tidak terbaca.');return false}const h=a[0].map(norm),find=aliases=>h.findIndex(x=>aliases.includes(x));const ix={code:find(['kodeuker','kodebranch','branch']),date:find(['tanggal']),name:find(['namauker','namabranch']),open:find(['jamopenbranch']),close:find(['jamclosebranch']),status:find(['status']),kanwil:find(['namakanwil'])};if(ix.code<0){alert('Kolom Kode Uker tidak ditemukan di CSV aktivitas.');return false}rows=a.slice(1).map(r=>{const code=normalizeUker(clean(r[ix.code]));const csvKanwil=ix.kanwil>=0?clean(r[ix.kanwil]):'';const candidates=master.get(code)||[];const matched=candidates.find(x=>x.kanwil.toLowerCase()===csvKanwil.toLowerCase())||candidates[0];return{code,name:ix.name>=0?clean(r[ix.name])||(matched?.name||''):(matched?.name||''),bo:matched?.bo&&matched.bo!=='#N/A'?matched.bo:'Belum dipetakan',ro:matched?.kanwil||csvKanwil||'',kanwil:csvKanwil||(matched?.kanwil||''),date:ix.date>=0?(r[ix.date]||''):'',open:ix.open>=0?(r[ix.open]||''):'',close:ix.close>=0?(r[ix.close]||''):'',status:ix.status>=0?(r[ix.status]||''):''}});const kw=$('#kanwilFilter'),previous=kw.value;kw.length=1;[...new Set(rows.map(r=>r.kanwil).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id',{sensitivity:'base'})).forEach(v=>kw.add(new Option(v,v)));if([...kw.options].some(o=>o.value===previous))kw.value=previous;render()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function render(){const q=norm($('#search').value),d=$('#dateFilter').value,st=$('#statusFilter').value,b=$('#boFilter').value,k=$('#kanwilFilter').value;shown=rows.filter(r=>(!q||norm([r.code,r.name,r.bo].join(' ')).includes(q))&&(!d||r.date===d)&&(!b||r.bo===b)&&(!k||r.kanwil===k)&&(!st||(st==='close'?isClosed(r):!isClosed(r))));const sortBy=$('#sortBy').value;const cmp=(a,b,key)=>String(a[key]??'').localeCompare(String(b[key]??''),'id',{numeric:key==='code',sensitivity:'base'});const keys=sortBy==='bo'?['bo','ro','code']:sortBy==='code'?['code','ro','bo']:['ro','bo','code'];shown.sort((a,b)=>keys.reduce((result,key)=>result||cmp(a,b,key),0));$('#tbody').innerHTML=shown.length?shown.map((r,i)=>`<tr><td class="center">${i+1}</td><td class="branch-code">${esc(r.code)}</td><td>${esc(r.name)}</td><td class="bo-name">${esc(r.bo)}</td><td>${esc(r.ro)}</td><td class="date-cell">${esc(r.date)}</td><td class="center">${esc(r.open)}</td><td><span class="pill ${isClosed(r)?'':'no'}">${esc(r.status||(isClosed(r)?'Sudah close':'Belum close'))}</span></td></tr>`).join(''):'<tr><td colspan="8" class="empty"><strong>Tidak ada data untuk filter ini</strong>Coba ubah pencarian, tanggal, status, atau BO.</td></tr>';$('#total').textContent=shown.length;$('#closed').textContent=shown.filter(isClosed).length;$('#notClosed').textContent=shown.filter(r=>!isClosed(r)).length;$('#boCount').textContent=new Set(shown.map(r=>r.bo)).size;$('#rowCount').textContent=shown.length+' BARIS'}$('#activityFile').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{if(loadActivity(r.result)!==false)saveUploadedCSV(r.result,f.name)};r.readAsText(f)}};['search','dateFilter','statusFilter','boFilter','kanwilFilter','sortBy'].forEach(id=>document.getElementById(id).addEventListener('input',render));function exportDateStamp(){const d=new Date();return String(d.getDate()).padStart(2,'0')+String(d.getMonth()+1).padStart(2,'0')+d.getFullYear()}
+  // iPhone: create a genuine multipage vector PDF, independent of iOS print preview.
+  function directIphonePDF(){
+    const answer=prompt('Orientasi PDF: L = Landscape, P = Portrait','L');
+    if(answer===null)return;
+    const landscape=!/^p/i.test(answer.trim());
+    const W=landscape?841.89:595.28,H=landscape?595.28:841.89;
+    const margin=23, top=36, bottom=24;
+    const headers=['No','Kode Uker','Nama Uker','Nama BO','Nama RO','Tanggal','Jam Open','Status'];
+    const fractions=[.045,.075,.205,.14,.175,.105,.125,.13];
+    const widths=fractions.map(x=>(W-2*margin)*x);
+    const pdfPages=[];let ops=[],y=top;
+    const latin=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?');
+    const escPdf=s=>latin(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+    const text=(s,x,baseline,size=10,bold=false)=>{ops.push(`BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${(H-baseline).toFixed(2)} Tm (${escPdf(s)}) Tj ET`)};
+    const line=(x1,y1,x2,y2)=>ops.push(`${x1.toFixed(2)} ${(H-y1).toFixed(2)} m ${x2.toFixed(2)} ${(H-y2).toFixed(2)} l S`);
+    const fill=(x,y,w,h,r,g,b)=>ops.push(`${r} ${g} ${b} rg ${x.toFixed(2)} ${(H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f 0 0 0 rg`);
+    const wrap=(value,width,size=10)=>{
+      const max=Math.max(3,Math.floor((width-8)/(size*.53)));
+      const words=latin(value).split(/\s+/);const lines=[];let cur='';
+      for(let word of words){
+        while(word.length>max){if(cur){lines.push(cur);cur='';}lines.push(word.slice(0,max));word=word.slice(max);}
+        if(!cur)cur=word;
+        else if((cur+' '+word).length<=max)cur+=' '+word;
+        else {lines.push(cur);cur=word;}
+      }
+      if(cur)lines.push(cur);
+      return lines.length?lines:[''];
+    };
+    const drawRow=(cells,head=false)=>{
+      const wrapped=cells.map((v,i)=>wrap(v,widths[i],10));
+      const rowH=Math.max(head?24:19,Math.max(...wrapped.map(a=>a.length))*11+7);
+      if(head)fill(margin,y,W-2*margin,rowH,.91,.96,1);
+      let x=margin;
+      wrapped.forEach((arr,i)=>{
+        arr.forEach((v,j)=>text(v,x+4,y+13+j*11,10,head));
+        line(x,y,x,y+rowH);x+=widths[i];
+      });
+      line(x,y,x,y+rowH);line(margin,y,x,y);line(margin,y+rowH,x,y+rowH);
+      y+=rowH;
+    };
+    const newPage=()=>{
+      if(ops.length)pdfPages.push(ops.join('\n'));
+      ops=['0.3 w 0 0 0 RG 0 0 0 rg'];y=top;
+      text('MONITORING OPEN & CLOSE BRANCH',margin,19,13,true);
+      const stamp=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date());
+      text('Ekspor: '+stamp,margin,31,8);
+      drawRow(headers,true);
+    };
+    newPage();
+    const data=shown.length?shown.map((r,i)=>[i+1,r.code,r.name,r.bo,r.ro,r.date,r.open,r.status||(isClosed(r)?'Sudah close':'Belum close')]):[['','', 'Tidak ada data untuk filter ini','','','','','']];
+    for(const row of data){
+      const maxLines=Math.max(...row.map((v,i)=>wrap(v,widths[i]).length));
+      const needed=Math.max(19,maxLines*11+7);
+      if(y+needed>H-bottom)newPage();
+      drawRow(row);
+    }
+    pdfPages.push(ops.join('\n'));
+    const objects=[null];
+    const add=x=>{objects.push(x);return objects.length-1};
+    const catalog=add('');const pagesRef=add('');
+    const font=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const bold=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const pageRefs=[];
+    for(const content of pdfPages){
+      const bytes=new TextEncoder().encode(content);
+      const stream=add(`<< /Length ${bytes.length} >>\nstream\n${content}\nendstream`);
+      const page=add(`<< /Type /Page /Parent ${pagesRef} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${font} 0 R /F2 ${bold} 0 R >> >> /Contents ${stream} 0 R >>`);
+      pageRefs.push(page);
+    }
+    objects[catalog]=`<< /Type /Catalog /Pages ${pagesRef} 0 R >>`;
+    objects[pagesRef]=`<< /Type /Pages /Kids [${pageRefs.map(i=>i+' 0 R').join(' ')}] /Count ${pageRefs.length} >>`;
+    let pdf='%PDF-1.4\n';const offsets=[0];
+    for(let i=1;i<objects.length;i++){offsets[i]=pdf.length;pdf+=`${i} 0 obj\n${objects[i]}\nendobj\n`;}
+    const xref=pdf.length;pdf+=`xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+    for(let i=1;i<objects.length;i++)pdf+=`${String(offsets[i]).padStart(10,'0')} 00000 n \n`;
+    pdf+=`trailer\n<< /Size ${objects.length} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const blob=new Blob([pdf],{type:'application/pdf'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='Monitoring Open & Close Branch '+exportDateStamp()+'.pdf';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+
   $('#pdfBtn').onclick=()=>{
+    if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){directIphonePDF();return;}
     const now=new Date();
     const date=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'long',year:'numeric'}).format(now);
     const time=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now).replace(/:/g,'.');
@@ -105,56 +189,8 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
     const title='Monitoring Open & Close Branch '+exportDateStamp();
     const table=document.querySelector('.tablebox table').cloneNode(true);
     table.querySelector('#exportTimestamp').textContent=stamp;
-    // Android Chrome: create physical page-sized sections, each with its own header.
-    const android=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
-    let orientation='landscape';
-    if(android){
-      const answer=prompt('Orientasi PDF iPhone: L = Landscape, P = Portrait','L');
-      if(answer===null)return;
-      orientation=/^p/i.test(answer.trim())?'portrait':'landscape';
-    }
-    let tableMarkup='<div class="tablebox">'+table.outerHTML+'</div>';
-    if(android){
-      const sourceRows=[...table.tBodies[0].rows];
-      const limit=orientation==='landscape'?10:16;
-      const pages=[];
-      for(let i=0;i<sourceRows.length;i+=limit){
-        const pageTable=table.cloneNode(true);
-        pageTable.tBodies[0].replaceChildren(...sourceRows.slice(i,i+limit).map(r=>r.cloneNode(true)));
-        pages.push('<div class="android-page"><div class="tablebox">'+pageTable.outerHTML+'</div></div>');
-      }
-      tableMarkup=pages.join('');
-    }
     const hero=document.querySelector('body > .hero').cloneNode(true);
     const css=[...document.querySelectorAll('style')].map(el=>el.textContent).join('\n');
-    const androidCSS=android?`
-@page {size:A4 ${orientation}; margin:9mm 8mm;}
-@media print {
-  #printOnly .hero{display:none!important;}
-  #printOnly main.wrap,#printOnly .table-card{display:block!important;overflow:visible!important;}
-  #printOnly .android-page{display:block!important;break-after:page!important;page-break-after:always!important;overflow:visible!important;}
-  #printOnly .android-page:last-child{break-after:auto!important;page-break-after:auto!important;}
-  #printOnly .android-page .tablebox{overflow:visible!important;}
-  #printOnly .android-page table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:separate!important;}
-  #printOnly .android-page thead{display:table-header-group!important;}
-  #printOnly .android-page th{position:static!important;}
-  #printOnly .android-page th,#printOnly .android-page td{white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.12!important;font-size:10px!important;padding:2px 3px!important;}
-  #printOnly .android-page tr{break-inside:avoid!important;page-break-inside:avoid!important;}
-}
-`:'';
-    if(ios){
-      // iOS WebKit prints a foreground document more reliably than a hidden iframe.
-      const win=window.open('','_blank');
-      if(!win){alert('Izinkan pop-up untuk membuka halaman PDF di Chrome iPhone.');return;}
-      const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>'+css+androidCSS+`
-        @media screen {#printOnly{display:block!important} body{background:white!important} .ios-print-toolbar{position:sticky;top:0;z-index:100;background:#eaf4ff;padding:12px;text-align:center} .ios-print-toolbar button{font-size:16px;height:44px}}
-        @media print {.ios-print-toolbar{display:none!important}}
-        `+'</style></head><body><div class="ios-print-toolbar"><button type="button" onclick="window.print()">Cetak / Simpan PDF</button><p>Jika tombol tidak membuka cetak, gunakan menu Bagikan lalu Cetak.</p></div><div id="printOnly">'+hero.outerHTML+'<main class="wrap"><section class="table-card">'+tableMarkup+'</section></main></div></body></html>';
-      win.document.open();win.document.write(html);win.document.close();
-      win.focus();
-      return;
-    }
     // Print from an isolated document, so the application scrollbars cannot be printed.
     const frame=document.createElement('iframe');
     frame.setAttribute('aria-hidden','true');
@@ -163,7 +199,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
     const doc=frame.contentDocument;
     doc.open();
     doc.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+`
-@media print { html,body{overflow:visible!important;height:auto!important;min-height:0!important} body::-webkit-scrollbar, *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important} #printOnly{display:block!important} #printOnly .tablebox{overflow:visible!important} }`+androidCSS+'</style></head><body><div id="printOnly">'+hero.outerHTML+'<main class="wrap"><section class="table-card">'+tableMarkup+'</section></main></div></body></html>');
+@media print { html,body{overflow:visible!important;height:auto!important;min-height:0!important} body::-webkit-scrollbar, *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important} #printOnly{display:block!important} #printOnly .tablebox{overflow:visible!important} }`+'</style></head><body><div id="printOnly">'+hero.outerHTML+'<main class="wrap"><section class="table-card"><div class="tablebox">'+table.outerHTML+'</div></section></main></div></body></html>');
     doc.close();
     let cleaned=false;
     const cleanup=()=>{if(cleaned)return;cleaned=true;setTimeout(()=>frame.remove(),1000)};
