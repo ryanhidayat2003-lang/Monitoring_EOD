@@ -105,7 +105,30 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
     const title='Monitoring Open & Close Branch '+exportDateStamp();
     const table=document.querySelector('.tablebox table').cloneNode(true);
     table.querySelector('#exportTimestamp').textContent=stamp;
+      // Mobile print engines may ignore table-header-group across automatic page breaks.
+      // Build separate tables with their own THEAD on mobile only.
+      const mobilePrint=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      let mobileOrientation='landscape';
+      if(mobilePrint){
+        const choice=prompt('Orientasi PDF HP: ketik L untuk Landscape atau P untuk Portrait','L');
+        if(choice===null)return;
+        mobileOrientation=/^p/i.test(choice.trim())?'portrait':'landscape';
+      }
     const hero=document.querySelector('body > .hero').cloneNode(true);
+      let printTables=table.outerHTML;
+      if(mobilePrint){
+        const allRows=[...table.tBodies[0].rows];
+        // Conservative capacity avoids overflow from long wrapped cell contents.
+        const perPage=mobileOrientation==='landscape'?19:29;
+        const groups=[];
+        for(let i=0;i<allRows.length;i+=perPage){
+          const part=table.cloneNode(true);
+          part.tBodies[0].innerHTML='';
+          allRows.slice(i,i+perPage).forEach(row=>part.tBodies[0].appendChild(row.cloneNode(true)));
+          groups.push('<section class="mobile-print-page"><div class="tablebox">'+part.outerHTML+'</div></section>');
+        }
+        printTables=groups.join('');
+      }
     const css=[...document.querySelectorAll('style')].map(el=>el.textContent).join('\n');
     // Print from an isolated document, so the application scrollbars cannot be printed.
     const frame=document.createElement('iframe');
@@ -114,8 +137,17 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
     document.body.appendChild(frame);
     const doc=frame.contentDocument;
     doc.open();
-    doc.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+`
-@media print { html,body{overflow:visible!important;height:auto!important;min-height:0!important} body::-webkit-scrollbar, *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important} #printOnly{display:block!important} #printOnly .tablebox{overflow:visible!important} }`+'</style></head><body><div id="printOnly">'+hero.outerHTML+'<main class="wrap"><section class="table-card"><div class="tablebox">'+table.outerHTML+'</div></section></main></div></body></html>');
+      const mobileCSS=mobilePrint?`@page{size:A4 ${mobileOrientation};margin:9mm 8mm}
+        #printOnly .mobile-print-page{display:block!important;break-after:page!important;page-break-after:always!important;}
+        #printOnly .mobile-print-page:last-child{break-after:auto!important;page-break-after:auto!important;}
+        #printOnly .mobile-print-page table{width:100%!important;table-layout:fixed!important;}
+        #printOnly .mobile-print-page th,#printOnly .mobile-print-page td{overflow-wrap:anywhere!important;word-break:normal!important;}
+        #printOnly .mobile-print-page thead{display:table-header-group!important;}
+        #printOnly .mobile-print-page th{position:static!important;}
+        #printOnly .mobile-print-page tr{break-inside:avoid!important;page-break-inside:avoid!important;}
+        #printOnly .mobile-print-page .tablebox{overflow:visible!important;}`:'';
+    doc.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+mobileCSS+`
+@media print { html,body{overflow:visible!important;height:auto!important;min-height:0!important} body::-webkit-scrollbar, *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important} #printOnly{display:block!important} #printOnly .tablebox{overflow:visible!important} }`+'</style></head><body><div id="printOnly">'+hero.outerHTML+'<main class="wrap"><section class="table-card">'+(mobilePrint?printTables:'<div class="tablebox">'+table.outerHTML+'</div>')+'</section></main></div></body></html>');
     doc.close();
     let cleaned=false;
     const cleanup=()=>{if(cleaned)return;cleaned=true;setTimeout(()=>frame.remove(),1000)};
